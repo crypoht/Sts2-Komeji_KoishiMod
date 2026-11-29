@@ -50,6 +50,12 @@ public sealed class KoishiModConfig : SimpleModConfig
     [ConfigSection("AncientSettings")]
     public static bool EnableSpecialAncients { get; set; } = true;
 
+    [ConfigHideInUI]
+    public static bool UnlockCollaborationAncientCompendium { get; set; }
+
+    [ConfigHideInUI]
+    public static bool AllowKoishiToMeetOwnAncient { get; set; }
+
     [ConfigSection("BalanceSettings")]
     public static bool EnableBalancePatch { get; set; } = false;
 
@@ -163,6 +169,12 @@ public sealed class KoishiModConfig : SimpleModConfig
     public static bool ActiveRunAncientsEnabled { get; private set; } = true;
 
     [ConfigIgnore]
+    public static bool ActiveRunUnlockCollaborationAncientCompendium { get; private set; }
+
+    [ConfigIgnore]
+    public static bool ActiveRunAllowKoishiToMeetOwnAncient { get; private set; }
+
+    [ConfigIgnore]
     public static bool ActiveRunBalancePatchEnabled { get; private set; }
 
     [ConfigIgnore]
@@ -213,6 +225,12 @@ public sealed class KoishiModConfig : SimpleModConfig
     {
         RestoreRunSpineMode(modifiers);
         ActiveRunAncientsEnabled = !modifiers.Any(m => m is DisableKoishiAncientsModifier);
+        KoishiCollaborationAncientSettingsModifier? collaborationSettings =
+            modifiers.OfType<KoishiCollaborationAncientSettingsModifier>().FirstOrDefault();
+        ActiveRunUnlockCollaborationAncientCompendium = collaborationSettings?.UnlockCompendiumWithoutRequiredMods
+            ?? (!HasSyncedRunConfig && UnlockCollaborationAncientCompendium);
+        ActiveRunAllowKoishiToMeetOwnAncient = collaborationSettings?.AllowKoishiToMeetOwnAncient
+            ?? (!HasSyncedRunConfig && AllowKoishiToMeetOwnAncient);
         ActiveRunBalancePatchEnabled = EnableBalancePatch;
         KoishiBalanceManager.SetEnabledForRun(ActiveRunBalancePatchEnabled);
         ActiveRunPlayMoriyaDanceForAllPlayers = modifiers.Any(m => m is MoriyaDanceForAllPlayersModifier);
@@ -246,6 +264,8 @@ public sealed class KoishiModConfig : SimpleModConfig
             BalancePatchEnabled = EnableBalancePatch,
             PremiumAnimation = SpineMode == KoishiSpineMode.PremiumAnimation,
             PlayMoriyaDanceForAllPlayers = PlayMoriyaDanceForAllPlayers,
+            UnlockCollaborationAncientCompendium = ActiveRunUnlockCollaborationAncientCompendium,
+            AllowKoishiToMeetOwnAncient = ActiveRunAllowKoishiToMeetOwnAncient,
             AncientWeightsEnabled = EnableAncientWeights,
             Weights = CurrentAncientWeights,
             ExternalWeights = SerializeExternalAncientWeights(CurrentExternalAncientWeights())
@@ -259,6 +279,8 @@ public sealed class KoishiModConfig : SimpleModConfig
         ActiveRunBalancePatchEnabled = message.BalancePatchEnabled;
         ActiveRunSpineMode = message.PremiumAnimation ? KoishiSpineMode.PremiumAnimation : KoishiSpineMode.PortraitSlide;
         ActiveRunPlayMoriyaDanceForAllPlayers = message.PlayMoriyaDanceForAllPlayers;
+        ActiveRunUnlockCollaborationAncientCompendium = message.UnlockCollaborationAncientCompendium;
+        ActiveRunAllowKoishiToMeetOwnAncient = message.AllowKoishiToMeetOwnAncient;
         ActiveRunAncientWeightsEnabled = message.AncientWeightsEnabled;
         ActiveRunAncientWeights = ActiveRunAncientWeightsEnabled ? message.Weights : AncientWeights.Default;
         ActiveRunExternalAncientWeights = ActiveRunAncientWeightsEnabled
@@ -275,6 +297,8 @@ public sealed class KoishiModConfig : SimpleModConfig
         SpineMode = ActiveRunSpineMode;
         KoishiBalanceManager.SetEnabledForRun(ActiveRunBalancePatchEnabled);
         PlayMoriyaDanceForAllPlayers = ActiveRunPlayMoriyaDanceForAllPlayers;
+        UnlockCollaborationAncientCompendium = ActiveRunUnlockCollaborationAncientCompendium;
+        AllowKoishiToMeetOwnAncient = ActiveRunAllowKoishiToMeetOwnAncient;
         EnableAncientWeights = ActiveRunAncientWeightsEnabled;
         MoriyaTwoGodsWeight = ActiveRunAncientWeights.MoriyaTwoGods;
         HakureiReimuWeight = ActiveRunAncientWeights.HakureiReimu;
@@ -296,7 +320,8 @@ public sealed class KoishiModConfig : SimpleModConfig
     public static IReadOnlyList<ModifierModel> WithActiveRunAncientConfig(IReadOnlyList<ModifierModel> modifiers)
     {
         List<ModifierModel> result = modifiers
-            .Where(m => m is not KoishiAncientWeightsModifier and not DisableKoishiAncientWeightsModifier and not MoriyaDanceForAllPlayersModifier)
+            .Where(m => m is not KoishiAncientWeightsModifier and not DisableKoishiAncientWeightsModifier
+                and not MoriyaDanceForAllPlayersModifier and not KoishiCollaborationAncientSettingsModifier)
             .ToList();
 
         if (ActiveRunPlayMoriyaDanceForAllPlayers)
@@ -327,6 +352,9 @@ public sealed class KoishiModConfig : SimpleModConfig
         }
 
         SetSpineModifier(result, ActiveRunSpineMode);
+        SetCollaborationAncientSettingsModifier(result,
+            ActiveRunUnlockCollaborationAncientCompendium,
+            ActiveRunAllowKoishiToMeetOwnAncient);
         return result;
     }
 
@@ -379,11 +407,24 @@ public sealed class KoishiModConfig : SimpleModConfig
     public static bool AreSpecialAncientsEnabledForRun(IRunState? runState) =>
         runState == null ? EnableSpecialAncients : !runState.Modifiers.Any(m => m is DisableKoishiSpecialAncientsModifier);
 
+    public static bool CanKoishiMeetOwnAncientForRun(IRunState? runState)
+    {
+        KoishiCollaborationAncientSettingsModifier? settings =
+            runState?.Modifiers.OfType<KoishiCollaborationAncientSettingsModifier>().FirstOrDefault();
+        if (settings != null)
+        {
+            return settings.AllowKoishiToMeetOwnAncient;
+        }
+
+        return HasSyncedRunConfig ? ActiveRunAllowKoishiToMeetOwnAncient : AllowKoishiToMeetOwnAncient;
+    }
+
     public static IReadOnlyList<ModifierModel> WithHostAncientConfig(
         IReadOnlyList<ModifierModel> modifiers, bool applyLocalSpecialAncientSetting = true)
     {
         List<ModifierModel> result = modifiers
-            .Where(m => m is not KoishiAncientWeightsModifier and not DisableKoishiAncientWeightsModifier and not MoriyaDanceForAllPlayersModifier)
+            .Where(m => m is not KoishiAncientWeightsModifier and not DisableKoishiAncientWeightsModifier
+                and not MoriyaDanceForAllPlayersModifier and not KoishiCollaborationAncientSettingsModifier)
             .ToList();
 
         if (PlayMoriyaDanceForAllPlayers)
@@ -424,7 +465,27 @@ public sealed class KoishiModConfig : SimpleModConfig
         }
 
         SetSpineModifier(result, SpineMode);
+        SetCollaborationAncientSettingsModifier(result,
+            UnlockCollaborationAncientCompendium,
+            AllowKoishiToMeetOwnAncient);
         return result;
+    }
+
+    private static void SetCollaborationAncientSettingsModifier(
+        List<ModifierModel> modifiers,
+        bool unlockCompendiumWithoutRequiredMods,
+        bool allowKoishiToMeetOwnAncient)
+    {
+        modifiers.RemoveAll(m => m is KoishiCollaborationAncientSettingsModifier);
+        if (!unlockCompendiumWithoutRequiredMods && !allowKoishiToMeetOwnAncient)
+        {
+            return;
+        }
+
+        KoishiCollaborationAncientSettingsModifier settings =
+            (KoishiCollaborationAncientSettingsModifier)ModelDb.Modifier<KoishiCollaborationAncientSettingsModifier>().ToMutable();
+        settings.SetSettings(unlockCompendiumWithoutRequiredMods, allowKoishiToMeetOwnAncient);
+        modifiers.Add(settings);
     }
 
     public static void RestoreRunSpineMode(IReadOnlyList<ModifierModel> modifiers)

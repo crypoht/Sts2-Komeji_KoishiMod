@@ -19,14 +19,17 @@ using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Logging;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Multiplayer.Game;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
+using MegaCrit.Sts2.Core.Runs;
 
 namespace KomeijiKoishi.Commands;
 
 public sealed class UINyaConsoleCmd : AbstractConsoleCmd
 {
     private static readonly string[] TestModes = { "test" };
-    private static readonly string[] EffectNames = { "giftfumo", "errorcard", "seeerror", "die" };
+    private static readonly string[] EffectNames = { "giftfumo", "errorcard", "seeerror", "die", "ancient" };
+    private static readonly string[] AncientSettings = { "unlock", "koishimeet" };
     private static readonly string[] FumoNames = NGiftYouFumoVfx.TextureNames.ToArray();
     private static readonly IReadOnlyDictionary<string, string> FumoLabels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
@@ -362,7 +365,7 @@ public sealed class UINyaConsoleCmd : AbstractConsoleCmd
     };
 
     public override string CmdName => "uinya";
-    public override string Args => "test giftfumo [fumo-name] [target-index] | test errorcard <type> <condition/trigger> <effect> <extra-condition> <extra-effect> [cost] [return] [auto] [pile] | test seeerror <true|false> | test die <boom|fumo|null>";
+    public override string Args => "test giftfumo [fumo-name] [target-index] | test errorcard <type> <condition/trigger> <effect> <extra-condition> <extra-effect> [cost] [return] [auto] [pile] | test seeerror <true|false> | test die <boom|fumo|null> | test ancient <unlock|koishimeet> <true|false>";
     public override string Description => "UINya mod debug helpers.";
     public override bool IsNetworked => false;
 
@@ -370,7 +373,7 @@ public sealed class UINyaConsoleCmd : AbstractConsoleCmd
     {
         if (args.Length < 2)
         {
-            return new CmdResult(false, "Usage: uinya test giftfumo [fumo-name] [target-index] | uinya test errorcard <type> <condition/trigger> <effect> <extra-condition> <extra-effect> [cost] [return] [auto] [pile]");
+            return new CmdResult(false, $"Usage: uinya {Args}");
         }
 
         string mode = Normalize(args[0]);
@@ -386,6 +389,7 @@ public sealed class UINyaConsoleCmd : AbstractConsoleCmd
             "errorcard" => TestErrorCard(issuingPlayer, args.Skip(2).ToArray()),
             "seeerror" => TestSeeError(issuingPlayer, args.Skip(2).ToArray()),
             "die" => TestDie(issuingPlayer, args.Skip(2).ToArray()),
+            "ancient" => TestAncientSettings(args.Skip(2).ToArray()),
             _ => new CmdResult(false, $"Unknown UINya test effect '{args[1]}'. Effects: {string.Join(", ", EffectNames)}")
         };
     }
@@ -417,6 +421,12 @@ public sealed class UINyaConsoleCmd : AbstractConsoleCmd
                     CompletionType.Argument);
             }
 
+            if (Normalize(args[1]) == "ancient")
+            {
+                return CompleteArgument(AncientSettings,
+                    new[] { args[0], args[1] }, args[2], CompletionType.Argument);
+            }
+
             if (Normalize(args[1]) == "errorcard")
             {
                 return CompleteArgument(
@@ -436,6 +446,15 @@ public sealed class UINyaConsoleCmd : AbstractConsoleCmd
             }
 
             return CompleteArgument(candidates, new[] { args[0], args[1] }, args[2], CompletionType.Argument);
+        }
+
+        if (args.Length == 4 && TestModes.Contains(Normalize(args[0])) && Normalize(args[1]) == "ancient")
+        {
+            return CompleteArgument(
+                new[] { "true", "false" },
+                new[] { args[0], args[1], args[2] },
+                args[3],
+                CompletionType.Argument);
         }
 
         if (args.Length == 4 && TestModes.Contains(Normalize(args[0])) && Normalize(args[1]) == "errorcard")
@@ -718,6 +737,48 @@ public sealed class UINyaConsoleCmd : AbstractConsoleCmd
             enabled
                 ? "Dataminer descriptions are now readable."
                 : "Dataminer descriptions are now obfuscated.");
+    }
+
+    private static CmdResult TestAncientSettings(string[] extraArgs)
+    {
+        if (extraArgs.Length != 2
+            || !AncientSettings.Contains(Normalize(extraArgs[0]))
+            || !TryParseConsoleBool(extraArgs[1], out bool enabled))
+        {
+            return new CmdResult(false, "Usage: uinya test ancient <unlock|koishimeet> <true|false>");
+        }
+
+        if (RunManager.Instance.NetService?.Type == NetGameType.Client)
+        {
+            return new CmdResult(false, "Only the multiplayer host can change ancient settings.");
+        }
+
+        switch (Normalize(extraArgs[0]))
+        {
+            case "unlock":
+                KoishiModConfig.UnlockCollaborationAncientCompendium = enabled;
+                return new CmdResult(true,
+                    $"Koishi collaboration Ancient compendium dependency bypass: {enabled}. Applies globally and is synced from the host for multiplayer runs.");
+
+            case "koishimeet":
+                KoishiModConfig.AllowKoishiToMeetOwnAncient = enabled;
+                return new CmdResult(true,
+                    $"Allow Koishi to encounter her collaboration Ancient without the required collaboration mod: {enabled}. Applies to future runs and is synced from the host.");
+
+            default:
+                return new CmdResult(false, "Usage: uinya test ancient <unlock|koishimeet> <true|false>");
+        }
+    }
+
+    private static bool TryParseConsoleBool(string value, out bool result)
+    {
+        if (Normalize(value) == "flase")
+        {
+            result = false;
+            return true;
+        }
+
+        return bool.TryParse(value, out result);
     }
 
     private static CmdResult TestDie(Player? issuingPlayer, string[] extraArgs)

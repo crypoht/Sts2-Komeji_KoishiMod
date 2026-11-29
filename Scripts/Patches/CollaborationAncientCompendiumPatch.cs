@@ -40,6 +40,7 @@ internal static class CollaborationAncientCompendiumPatch
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         ancients.RemoveAll(ancient => ancient is ICollaborationAncient collaboration
+            && !KoishiModConfig.UnlockCollaborationAncientCompendium
             && !collaboration.RequiredModIds.All(loadedModIds.Contains));
         return ancients;
     }

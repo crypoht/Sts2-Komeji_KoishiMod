@@ -3,6 +3,7 @@ using BaseLib.Extensions;
 using BaseLib.Patches.Content;
 using BaseLib.Utils;
 using Godot;
+using KomeijiKoishi.Characters;
 using KomeijiKoishi.Relics;
 using MegaCrit.Sts2.Core.Modding;
 using MegaCrit.Sts2.Core.Models;
@@ -30,11 +31,13 @@ public sealed class KomeijiKoishiAncient_Koishi : CustomAncientModel, ICollabora
     public override bool IsValidForAct(ActModel act) =>
         KoishiModConfig.AreSpecialAncientsEnabledForRun(CurrentGeneratingRunState.State)
         && act.ActNumber() == 3
-        && ModManager.GetLoadedMods().Any(mod =>
-            string.Equals(mod.manifest?.id, "KazamiYuka", StringComparison.OrdinalIgnoreCase));
+        && ((KoishiModConfig.CanKoishiMeetOwnAncientForRun(CurrentGeneratingRunState.State)
+                && CurrentGeneratingRunState.State?.Players.Any(player => player.Character is KoishiCharacter) == true)
+            || ModManager.GetLoadedMods().Any(mod =>
+                string.Equals(mod.manifest?.id, "KazamiYuka", StringComparison.OrdinalIgnoreCase)));
 
     protected override OptionPools MakeOptionPools => new(
         MakePool(AncientOption<KoishiRock>(), AncientOption<ClosedEyePendant_Koishi>(), AncientOption<UnconsciousYoukaiMousse_Koishi>()),
-        MakePool(AncientOption<KoishisTelephone_Koishi>(), AncientOption<HotSpringTicket_Koishi>(), AncientOption<FantasyFortuneSlip_Koishi>()),
+        MakePool(AncientOption<KoishisTelephone_Koishi>(), AncientOption<HotSpringTicket_Koishi>(), AncientOption<FantasyFortuneSlip_Koishi>(), AncientOption<PickedUpMagicBook_Koishi>()),
         MakePool(AncientOption<DeepBlueRose_Koishi>(), AncientOption<UnconsciousKnifeRelic_Koishi>(), AncientOption<Dream_Koishi>()));
 }

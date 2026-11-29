@@ -25,7 +25,8 @@ namespace KomeijiKoishi.Patches
             List<ModifierModel> visibleModifiers = modifiers
                 .Where(m => m is not KoishiAncientWeightsModifier and not DisableKoishiAncientWeightsModifier
                     and not DisableKoishiAncientsModifier and not DisableKoishiSpecialAncientsModifier
-                    and not MoriyaDanceForAllPlayersModifier and not KoishiSpineModeModifier)
+                    and not MoriyaDanceForAllPlayersModifier and not KoishiSpineModeModifier
+                    and not KoishiCollaborationAncientSettingsModifier)
                 .ToList();
 
             if (visibleModifiers.Count == modifiers.Count)

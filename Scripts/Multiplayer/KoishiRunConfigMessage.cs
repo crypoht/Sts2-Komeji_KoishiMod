@@ -15,6 +15,8 @@ public struct KoishiRunConfigMessage : INetMessage
     public bool BalancePatchEnabled;
     public bool PremiumAnimation;
     public bool PlayMoriyaDanceForAllPlayers;
+    public bool UnlockCollaborationAncientCompendium;
+    public bool AllowKoishiToMeetOwnAncient;
     public bool AncientWeightsEnabled;
     public AncientWeights Weights;
     public string ExternalWeights;
@@ -24,6 +26,8 @@ public struct KoishiRunConfigMessage : INetMessage
         writer.WriteBool(AncientsEnabled);
         writer.WriteBool(BalancePatchEnabled);
         writer.WriteBool(PlayMoriyaDanceForAllPlayers);
+        writer.WriteBool(UnlockCollaborationAncientCompendium);
+        writer.WriteBool(AllowKoishiToMeetOwnAncient);
         writer.WriteBool(AncientWeightsEnabled);
         WriteWeight(writer, Weights.MoriyaTwoGods);
         WriteWeight(writer, Weights.HakureiReimu);
@@ -43,6 +47,8 @@ public struct KoishiRunConfigMessage : INetMessage
         AncientsEnabled = reader.ReadBool();
         BalancePatchEnabled = reader.ReadBool();
         PlayMoriyaDanceForAllPlayers = reader.ReadBool();
+        UnlockCollaborationAncientCompendium = reader.ReadBool();
+        AllowKoishiToMeetOwnAncient = reader.ReadBool();
         AncientWeightsEnabled = reader.ReadBool();
         Weights = new AncientWeights(
             ReadWeight(reader),
